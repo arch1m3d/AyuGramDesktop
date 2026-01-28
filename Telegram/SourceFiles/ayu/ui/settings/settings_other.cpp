@@ -6,12 +6,14 @@
 // Copyright @Radolyn, 2025
 #include "settings_other.h"
 
+#include <QClipboard>
 #include <QDesktopServices>
 #include <QGuiApplication>
 #include <QSvgRenderer>
 
 #include "lang_auto.h"
 #include "ayu/ayu_settings.h"
+#include "ayu/features/download_api/download_api_server.h"
 #include "ayu/ui/boxes/donate_qr_box.h"
 #include "boxes/abstract_box.h"
 #include "core/application.h"
@@ -27,6 +29,7 @@
 #include "ui/boxes/confirm_box.h"
 #include "ui/text/text_utilities.h"
 #include "ui/widgets/buttons.h"
+#include "ui/widgets/labels.h"
 #include "ui/wrap/vertical_layout.h"
 #include "window/window_session_controller.h"
 #include "window/themes/window_theme.h"
@@ -202,6 +205,154 @@ void SetupCrashReporting(not_null<Ui::VerticalLayout*> container) {
 	AddDividerText(container, tr::ayu_CrashReportingDescription());
 }
 
+void SetupDownloadApi(not_null<Ui::VerticalLayout*> container, not_null<Window::SessionController*> controller) {
+	auto *settings = &AyuSettings::getInstance();
+
+	AddSkip(container);
+	AddSubsectionTitle(container, rpl::single(QString("Download API")));
+
+	AddButtonWithLabel(
+		container,
+		rpl::single(QString("Download API Configuration")),
+		rpl::single(QString()),
+		st::settingsButton
+	);
+
+	// Enable Download API toggle
+	AddButtonWithIcon(
+		container,
+		rpl::single(QString("Enable Download API")),
+		st::settingsButton,
+		{&st::menuIconIpAddress}
+	)->toggleOn(
+		rpl::single(settings->downloadApiEnabled)
+	)->toggledValue(
+	) | rpl::filter(
+		[=](bool enabled)
+		{
+			return (enabled != settings->downloadApiEnabled);
+		}) | rpl::on_next(
+		[=](bool enabled)
+		{
+			AyuSettings::set_downloadApiEnabled(enabled);
+			AyuSettings::save();
+
+			auto *server = AyuFeatures::DownloadApiServer::instance();
+			if (!server) {
+				AyuFeatures::DownloadApiServer::init();
+				server = AyuFeatures::DownloadApiServer::instance();
+			}
+
+			if (enabled) {
+				auto *s = &AyuSettings::getInstance();
+				if (s->downloadApiKey.isEmpty()) {
+					const auto key = AyuFeatures::DownloadApiServer::generateApiKey();
+					AyuSettings::set_downloadApiKey(key);
+					AyuSettings::save();
+				}
+				server->setApiKey(s->downloadApiKey);
+				server->setLogging(s->downloadApiLogging, s->downloadApiLogPath);
+				server->start(s->downloadApiPort);
+			} else {
+				server->stop();
+			}
+		},
+		container->lifetime());
+
+	// Status label
+	const auto server = AyuFeatures::DownloadApiServer::instance();
+	const auto isRunning = server && server->isRunning();
+	AddButtonWithLabel(
+		container,
+		rpl::single(QString("Status")),
+		rpl::single(isRunning ? QString("Enabled") : QString("Disabled")),
+		st::settingsButton
+	);
+
+	// Server Port
+	AddButtonWithLabel(
+		container,
+		rpl::single(QString("Server Port")),
+		rpl::single(QString::number(settings->downloadApiPort)),
+		st::settingsButton
+	);
+
+	// API Key (truncated display)
+	const auto apiKeyDisplay = settings->downloadApiKey.isEmpty()
+		? QString("Not generated")
+		: QString("API Key: %1...").arg(settings->downloadApiKey.left(8));
+	AddButtonWithLabel(
+		container,
+		rpl::single(apiKeyDisplay),
+		rpl::single(QString()),
+		st::settingsButton
+	);
+
+	// Copy API Key button
+	AddButtonWithIcon(
+		container,
+		rpl::single(QString("Copy API Key")),
+		st::settingsButton,
+		{&st::menuIconCopy}
+	)->setClickedCallback([=]
+	{
+		auto *s = &AyuSettings::getInstance();
+		if (!s->downloadApiKey.isEmpty()) {
+			QGuiApplication::clipboard()->setText(s->downloadApiKey);
+			controller->showToast(QString("API Key copied to clipboard"));
+		} else {
+			controller->showToast(QString("No API key generated. Enable Download API first."));
+		}
+	});
+
+	// Write logs to file toggle
+	AddButtonWithIcon(
+		container,
+		rpl::single(QString("Write logs to file")),
+		st::settingsButton,
+		{&st::menuIconReport}
+	)->toggleOn(
+		rpl::single(settings->downloadApiLogging)
+	)->toggledValue(
+	) | rpl::filter(
+		[=](bool enabled)
+		{
+			return (enabled != settings->downloadApiLogging);
+		}) | rpl::on_next(
+		[=](bool enabled)
+		{
+			AyuSettings::set_downloadApiLogging(enabled);
+			AyuSettings::save();
+
+			auto *srv = AyuFeatures::DownloadApiServer::instance();
+			if (srv) {
+				auto *s = &AyuSettings::getInstance();
+				srv->setLogging(enabled, s->downloadApiLogPath);
+			}
+		},
+		container->lifetime());
+
+	// Log file path
+	const auto defaultLogPath = (cWorkingDir() + u"tdata/ayu/download_api.log"_q);
+	if (settings->downloadApiLogPath.isEmpty()) {
+		AyuSettings::set_downloadApiLogPath(defaultLogPath);
+		AyuSettings::save();
+	}
+	AddButtonWithLabel(
+		container,
+		rpl::single(QString("Set Log File Path")),
+		rpl::single(settings->downloadApiLogPath),
+		st::settingsButton
+	);
+
+	AddSkip(container);
+	AddDividerText(container, rpl::single(QString(
+		"HTTP Download API allows external applications to trigger "
+		"file downloads through Telegram's infrastructure. "
+		"The server listens on localhost only."
+	)));
+}
+
 void SetupOtherThings(not_null<Ui::VerticalLayout*> container, not_null<Window::SessionController*> controller) {
 	AddSkip(container);
 	AddButtonWithIcon(
@@ -239,6 +390,7 @@ void AyuOther::setupContent(not_null<Window::SessionController*> controller) {
 	const auto content = Ui::CreateChild<Ui::VerticalLayout>(this);
 
 	AddSkip(content);
+	SetupDownloadApi(content, controller);
 	SetupDonations(content, controller);
 #ifndef TDESKTOP_DISABLE_AUTOUPDATE
 	SetupCrashReporting(content);

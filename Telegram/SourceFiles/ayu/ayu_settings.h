@@ -149,6 +149,13 @@ public:
 	bool adaptiveCoverColor;
 
 	bool crashReporting;
+
+	// ~ Download API
+	bool downloadApiEnabled;
+	int downloadApiPort;
+	QString downloadApiKey;
+	bool downloadApiLogging;
+	QString downloadApiLogPath;
 };
 
 void set_sendReadMessages(bool val);
@@ -257,6 +264,12 @@ void set_adaptiveCoverColor(bool val);
 
 void set_crashReporting(bool val);
 
+void set_downloadApiEnabled(bool val);
+void set_downloadApiPort(int val);
+void set_downloadApiKey(const QString &val);
+void set_downloadApiLogging(bool val);
+void set_downloadApiLogPath(const QString &val);
+
 inline void to_json(nlohmann::json &nlohmann_json_j, const AyuGramSettings &nlohmann_json_t) {
 	NLOHMANN_JSON_TO(sendReadMessages)
 	NLOHMANN_JSON_TO(sendReadStories)
@@ -339,6 +352,11 @@ inline void to_json(nlohmann::json &nlohmann_json_j, const AyuGramSettings &nloh
 	NLOHMANN_JSON_TO(translationProvider)
 	NLOHMANN_JSON_TO(adaptiveCoverColor)
 	NLOHMANN_JSON_TO(crashReporting)
+	NLOHMANN_JSON_TO(downloadApiEnabled)
+	NLOHMANN_JSON_TO(downloadApiPort)
+	NLOHMANN_JSON_TO(downloadApiKey)
+	NLOHMANN_JSON_TO(downloadApiLogging)
+	NLOHMANN_JSON_TO(downloadApiLogPath)
 }
 
 inline void from_json(const nlohmann::json &nlohmann_json_j, AyuGramSettings &nlohmann_json_t) {
@@ -424,6 +442,11 @@ inline void from_json(const nlohmann::json &nlohmann_json_j, AyuGramSettings &nl
 	NLOHMANN_JSON_FROM_WITH_DEFAULT(translationProvider)
 	NLOHMANN_JSON_FROM_WITH_DEFAULT(adaptiveCoverColor)
 	NLOHMANN_JSON_FROM_WITH_DEFAULT(crashReporting)
+	NLOHMANN_JSON_FROM_WITH_DEFAULT(downloadApiEnabled)
+	NLOHMANN_JSON_FROM_WITH_DEFAULT(downloadApiPort)
+	NLOHMANN_JSON_FROM_WITH_DEFAULT(downloadApiKey)
+	NLOHMANN_JSON_FROM_WITH_DEFAULT(downloadApiLogging)
+	NLOHMANN_JSON_FROM_WITH_DEFAULT(downloadApiLogPath)
 }
 
 AyuGramSettings &getInstance();

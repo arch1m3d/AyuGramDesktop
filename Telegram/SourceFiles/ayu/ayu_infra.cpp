@@ -11,6 +11,7 @@
 #include "ayu/ayu_ui_settings.h"
 #include "ayu/ayu_worker.h"
 #include "ayu/data/ayu_database.h"
+#include "ayu/features/download_api/download_api_server.h"
 #include "features/translator/ayu_translator.h"
 #include "features/filters/shadow_ban_utils.h"
 #include "lang/lang_instance.h"
@@ -53,6 +54,27 @@ void initTranslator() {
 	Ayu::Translator::TranslateManager::init();
 }
 
+void initDownloadApi() {
+	const auto &settings = AyuSettings::getInstance();
+	AyuFeatures::DownloadApiServer::init();
+	auto *server = AyuFeatures::DownloadApiServer::instance();
+	if (!server) {
+		return;
+	}
+
+	if (settings.downloadApiEnabled) {
+		auto apiKey = settings.downloadApiKey;
+		if (apiKey.isEmpty()) {
+			apiKey = AyuFeatures::DownloadApiServer::generateApiKey();
+			AyuSettings::set_downloadApiKey(apiKey);
+			AyuSettings::save();
+		}
+		server->setApiKey(apiKey);
+		server->setLogging(settings.downloadApiLogging, settings.downloadApiLogPath);
+		server->start(settings.downloadApiPort);
+	}
+}
+
 void init() {
 	initLang();
 	initDatabase();
@@ -60,6 +82,7 @@ void init() {
 	initWorker();
 	initRCManager();
 	initTranslator();
+	initDownloadApi();
 }
 
 }

@@ -337,6 +337,13 @@ AyuGramSettings::AyuGramSettings() {
 	adaptiveCoverColor = true;
 
 	crashReporting = true;
+
+	// ~ Download API
+	downloadApiEnabled = false;
+	downloadApiPort = 8080;
+	downloadApiKey = "";
+	downloadApiLogging = false;
+	downloadApiLogPath = "";
 }
 
 void set_sendReadMessages(bool val) {
@@ -688,6 +695,26 @@ void set_adaptiveCoverColor(bool val) {
 
 void set_crashReporting(bool val) {
 	settings->crashReporting = val;
+}
+
+void set_downloadApiEnabled(bool val) {
+	settings->downloadApiEnabled = val;
+}
+
+void set_downloadApiPort(int val) {
+	settings->downloadApiPort = val;
+}
+
+void set_downloadApiKey(const QString &val) {
+	settings->downloadApiKey = val;
+}
+
+void set_downloadApiLogging(bool val) {
+	settings->downloadApiLogging = val;
+}
+
+void set_downloadApiLogPath(const QString &val) {
+	settings->downloadApiLogPath = val;
 }
 
 bool isUseScheduledMessages() {
